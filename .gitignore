@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Credenciales
+.env
+*.key
+secrets/
+
+# Datos pesados
+data/
+*.parquet
+*.sqlite
+*.db
