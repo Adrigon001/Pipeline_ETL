@@ -89,7 +89,7 @@ Pipeline_ETL/
 | Silver | `silver_precios_cuarentena`, `silver_brent_cuarentena`, `silver_tipo_cambio_cuarentena` | 14 · 0 · 0 | Registro descartado, con `motivo` |
 | Calidad | `calidad_metricas` | 32 | Métrica (valor antes y después) |
 
-**Índice de calidad del pipeline:** 77,59 % en bronze → 100 % en silver (detalle en el notebook 04 y en `docs/img/calidad_antes_despues.png`).
+**Índice de calidad:** 72,95 % → 100 % en carburantes (dataset matriz) y 92,83 % → 100 % en Brent y tipo de cambio (datasets de contexto). Detalle en el notebook 04 y en `docs/img/calidad_antes_despues.png`.
 
 ## Uso de IA
 
