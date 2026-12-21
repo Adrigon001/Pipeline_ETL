@@ -1,0 +1,107 @@
+
+
+{
+  "name": "pipeline_carburantes",
+  "email_notifications": {
+    "no_alert_for_skipped_runs": false
+  },
+  "webhook_notifications": {},
+  "timeout_seconds": 0,
+  "max_concurrent_runs": 1,
+  "tasks": [
+    {
+      "task_key": "extraccion_carburantes",
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "notebooks_pipeline/01a_extraccion_carburantes",
+        "source": "GIT"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "environment_key": "Default",
+      "disabled": false
+    },
+    {
+      "task_key": "silver_carburantes_",
+      "depends_on": [
+        {
+          "task_key": "extraccion_carburantes"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "notebooks_pipeline/03a_transformacion_silver_carburantes",
+        "source": "GIT"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "environment_key": "Default",
+      "disabled": false
+    },
+    {
+      "task_key": "dim_gasolinera",
+      "depends_on": [
+        {
+          "task_key": "silver_carburantes_"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "notebooks_pipeline/06_dim_gasolinera",
+        "source": "GIT"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "webhook_notifications": {},
+      "environment_key": "Default",
+      "disabled": false
+    },
+    {
+      "task_key": "fact_precios",
+      "depends_on": [
+        {
+          "task_key": "dim_gasolinera"
+        }
+      ],
+      "run_if": "ALL_SUCCESS",
+      "notebook_task": {
+        "notebook_path": "notebooks_pipeline/07_fact_precios",
+        "source": "GIT"
+      },
+      "timeout_seconds": 0,
+      "email_notifications": {},
+      "environment_key": "Default",
+      "disabled": false
+    }
+  ],
+  "git_source": {
+    "git_url": "https://github.com/Adrigon001/pipeline_etl",
+    "git_provider": "gitHub",
+    "git_branch": "main"
+  },
+  "queue": {
+    "enabled": true
+  },
+  "parameters": [
+    {
+      "name": "fecha_inicio",
+      "default": "2026-08-01"
+    },
+    {
+      "name": "fecha_fin",
+      "default": "2026-08-31"
+    }
+  ],
+  "environments": [
+    {
+      "environment_key": "Default",
+      "spec": {
+        "environment_version": "6"
+      }
+    }
+  ],
+  "performance_target": "PERFORMANCE_OPTIMIZED",
+  "parent_path": "/Workspace/Users/a.gonzalezmarin@cunef.edu"
+}
