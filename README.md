@@ -91,6 +91,8 @@ Tareas del Job: `extraccion_carburantes` (01a) → `silver_carburantes` (03a) �
 
 ### Opción B · Notebook a notebook
 
+**Importante:** cada notebook recuerda las últimas fechas que se usaron en sus casillas. Antes de seguir, comprueba en cada uno la línea `Lote: … → …` o `Silver: … · widgets: …`. `06` y `07` se paran con un mensaje si las fechas no coinciden con el lote que hay en silver. Con el Job no hace falta: le pasa las mismas fechas a todos los notebooks.
+
 En Databricks: **Workspace → Create → Git folder** con la URL de este repositorio. Ejecutar los notebooks de `notebooks_pipeline/` en este orden, primero con las fechas de mayo a julio en los widgets y después con las de agosto (pasos 1, 2, 5, 6, 9–12). El perfilado y las métricas del Trabajo 1 (pasos 3, 4, 7 y 8) solo hacen falta para el informe de calidad.
 
 | Orden | Notebook | Qué hace |
