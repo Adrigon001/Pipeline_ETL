@@ -69,10 +69,10 @@ Proceso de negocio: publicación diaria del precio de cada carburante en cada ga
 | `fact_precios` | Hechos | Una fila por gasolinera, día y producto | `MERGE` por (`id_eess`, `fecha`, `producto`) con `hash_fila`; liquid clustering por (`sk_fecha`, `sk_gasolinera`) | 2.723.360 |
 | `dim_gasolinera` | Dimensión SCD2 | Una fila por versión de gasolinera (`sk_gasolinera = xxhash64(id_eess, valido_desde)`) | Carga inicial + `MERGE` SCD2 (cerrar e insertar) + SCD1 | 11.713 (11.676 vigentes, 37 cerradas) |
 | `dim_marcas_calidad` | Dimensión junk | Una fila por combinación de marcas de calidad (8 + fila −1) | Generada | 9 |
-| `dim_fecha` | Dimensión | Un día (`sk_fecha` = yyyyMMdd) | Generada con `sequence` + `explode` | **[pendiente, Igor]** |
-| `dim_producto` | Dimensión | Un producto (`sk_producto = xxhash64(producto)`) | Generada | **[pendiente, Igor]** |
-| `fact_brent_diario` | Hechos | Un día | `MERGE` por fecha | **[pendiente, Igor]** |
-| `gold_precios_diarios` | Agregado de consumo | **[pendiente, Igor]** | **[pendiente, Igor]** | **[pendiente, Igor]** |
+| `dim_fecha` | Dimensión | Un día (`sk_fecha` = yyyyMMdd), con día de la semana, fin de semana y 7 festivos nacionales comunes | Generada con `sequence` + `explode` (1-abr a 31-dic de 2026) | 275 |
+| `dim_producto` | Dimensión | Un producto (`sk_producto = xxhash64(producto)`) | Generada a partir de silver | 3 (2 productos + fila −1) |
+| `fact_brent_diario` | Hechos | Un día: Brent en USD/barril y €/litro y tipo de cambio | `MERGE` por fecha | 123 |
+| `gold_precios_diarios` | Agregado de consumo | Una fila por día, producto y grupo de marca (el vigente ese día): precio medio, mínimo, máximo y nº de gasolineras | `MERGE` por (`fecha`, `producto`, `grupo_marca`) | 984 |
 
 - **SCD2** en `dim_gasolinera`: `rotulo`, `grupo_marca`, `horario`, `es_24h`. **SCD1** (se sobrescriben): dirección, código postal, localidad, municipio, provincia y coordenadas.
 - Todas las dimensiones tienen **miembro desconocido −1**; ninguna clave de `fact_precios` queda nula.
@@ -87,13 +87,21 @@ Proceso de negocio: publicación diaria del precio de cada carburante en cada ga
 3. **Segunda ejecución, lote incremental:** con `fecha_inicio = 2026-08-01` y `fecha_fin = 2026-08-31` (los valores por defecto del Job).
 4. Volver a lanzar el mismo lote no cambia ninguna fila (idempotencia).
 
-Tareas del Job: `extraccion_carburantes` (01a) → `silver_carburantes` (03a) → `dim_gasolinera` (06) → `fact_precios` (07) **[pendiente: tareas de Igor]**. Capturas: `docs/img/grafo_jobs.png` y `docs/img/tasks_runed.png`.
+Tareas del Job (10), con sus dependencias:
+
+```
+extraccion_carburantes (01a) → silver_carburantes_ (03a) → dim_gasolinera (06) → fact_precios (07) ─┐
+                                        └→ dim_fecha_producto (05) ─┐                              ├→ calidad_gold (09) → consumo (10)
+extraccion_brent_cambio (01b) → silver_brent_cambio (03b) ─────────┴→ fact_brent (08) ───────────┘
+```
+
+`calidad_gold` para el Job si falla alguna comprobación, y entonces no se genera el agregado de consumo. Capturas: `docs/img/grafo_jobs.png` y `docs/img/tasks_runed.png`.
 
 ### Opción B · Notebook a notebook
 
 **Importante:** cada notebook recuerda las últimas fechas que se usaron en sus casillas. Antes de seguir, comprueba en cada uno la línea `Lote: … → …` o `Silver: … · widgets: …`. `06` y `07` se paran con un mensaje si las fechas no coinciden con el lote que hay en silver. Con el Job no hace falta: le pasa las mismas fechas a todos los notebooks.
 
-En Databricks: **Workspace → Create → Git folder** con la URL de este repositorio. Ejecutar los notebooks de `notebooks_pipeline/` en este orden, primero con las fechas de mayo a julio en los widgets y después con las de agosto (pasos 1, 2, 5, 6, 9–12). El perfilado y las métricas del Trabajo 1 (pasos 3, 4, 7 y 8) solo hacen falta para el informe de calidad.
+En Databricks: **Workspace → Create → Git folder** con la URL de este repositorio. Ejecutar los notebooks de `notebooks_pipeline/` en este orden, primero con las fechas de mayo a julio en los widgets y después con las de agosto (pasos 1, 2, 5, 6 y 8–12; el 13 al final). El perfilado y las métricas del Trabajo 1 (pasos 3, 4 y 7) solo hacen falta para el informe de calidad.
 
 | Orden | Notebook | Qué hace |
 | --- | --- | --- |
@@ -104,11 +112,11 @@ En Databricks: **Workspace → Create → Git folder** con la URL de este reposi
 | 5 | `03a_transformacion_silver_carburantes` | 17 reglas (R01–R17) → `silver_precios`, `silver_gasolineras`, `silver_precios_cuarentena` (solo el lote) |
 | 6 | `03b_silver_brent_cambio` | 7 reglas (RB01–RB07) → `silver_brent`, `silver_tipo_cambio` |
 | 7 | `04_metricas_calidad` | Métricas antes/después en `calidad_metricas` e índice de calidad |
-| 8 | `05_dim_fecha_producto` | `dim_fecha`, `dim_producto` **[pendiente, Igor]** |
+| 8 | `05_dim_fecha_producto` | `dim_fecha` y `dim_producto` |
 | 9 | `06_dim_gasolinera` | `dim_gasolinera` SCD2: carga inicial si no existe; si existe, `MERGE` del lote |
 | 10 | `07_fact_precios` | `dim_marcas_calidad` y `fact_precios` con `MERGE` idempotente, `OPTIMIZE` y `DESCRIBE HISTORY` |
-| 11 | `08_fact_brent` | `fact_brent_diario` **[pendiente, Igor]** |
-| 12 | `09_calidad_gold`, `10_consumo` | Comprobaciones de gold y agregado de consumo **[pendiente, Igor]** |
+| 11 | `08_fact_brent` | `fact_brent_diario` con `MERGE` por fecha |
+| 12 | `09_calidad_gold`, `10_consumo` | Comprobaciones automáticas de gold (grano, claves, huérfanas, SCD2, sumas de control frente a silver) y agregado `gold_precios_diarios` |
 | 13 | `11_preguntas_negocio` | Las 5 preguntas en SQL, con resultados e interpretación |
 
 ## Parámetros
@@ -128,7 +136,9 @@ En Databricks: **Workspace → Create → Git folder** con la URL de este reposi
 | Lote de agosto | 37 versiones cerradas, 37 versiones nuevas y 24 gasolineras nuevas → 11.713 filas | 686.475 insertadas y 430 actualizadas (precios de gasolineras que cambian de versión) → 2.723.360 |
 | Mismo lote otra vez | Sin cambios | 0 insertadas, 0 actualizadas |
 
-La evidencia está en las salidas de `06` y `07`, en el `DESCRIBE HISTORY` de `fact_precios` (al final de `07`) y en la ejecución del Job.
+`fact_brent_diario` (92 + 31 = 123 días) y `gold_precios_diarios` (736 + 248 = 984 filas) siguen el mismo patrón: el segundo `MERGE` del mismo lote no cambia nada. `09_calidad_gold` comprueba al final de cada lote que gold cuadra con silver: en agosto, 686.475 precios con la misma suma (1.218.501,610 €) y 31 días de Brent con la misma suma (2.837,79 $).
+
+La evidencia está en las salidas de `06`, `07`, `08`, `09` y `10`, en el `DESCRIBE HISTORY` de `fact_precios` (al final de `07`) y en las ejecuciones del Job.
 
 ## Estructura del repositorio
 
@@ -144,7 +154,12 @@ Pipeline_ETL/
 │   ├── 02a / 02b                  # perfilado
 │   ├── 03a / 03b                  # limpieza → silver (por lote)
 │   ├── 04_metricas_calidad        # métricas antes/después e índice de calidad
-│   ├── 05 … 10                    # capa gold, calidad de gold y consumo
+│   ├── 05_dim_fecha_producto                  # dim_fecha, dim_producto
+│   ├── 06_dim_gasolinera                      # dim_gasolinera (SCD2)
+│   ├── 07_fact_precios                        # dim_marcas_calidad y fact_precios (MERGE)
+│   ├── 08_fact_brent                          # fact_brent_diario (MERGE)
+│   ├── 09_calidad_gold                        # comprobaciones automáticas de gold
+│   ├── 10_consumo                             # gold_precios_diarios                   # capa gold, calidad de gold y consumo
 │   └── 11_preguntas_negocio       # preguntas de negocio en SQL
 ├── jobs/job_pipeline.json         # definición exportada del Job
 ├── herramientas/                  # descarga local de la API (PowerShell)
@@ -164,7 +179,7 @@ Bronze guarda todo lo descargado; silver contiene solo el último lote procesado
 | Silver | `silver_precios` | 2.036.885 | 686.475 | Gasolinera, día y producto |
 | Silver | `silver_gasolineras` | 11.651 | Gasolineras con datos en agosto | Gasolinera |
 | Silver | `silver_precios_cuarentena` | 14 | 0 | Registro descartado, con `motivo` |
-| Bronze / silver | Brent y tipo de cambio | Ver Trabajo 1 | **[pendiente, Igor]** | Día |
+| Silver | `silver_brent`, `silver_tipo_cambio` | 92 y 92 | 31 y 31 | Día (fines de semana y festivos rellenados con el último valor) |
 
 **Índice de calidad (Trabajo 1):** 72,95 % → 100 % en carburantes (dataset matriz) y 92,83 % → 100 % en Brent y tipo de cambio (datasets de contexto). Detalle en el notebook 04 y en `docs/img/calidad_antes_despues.png`.
 
