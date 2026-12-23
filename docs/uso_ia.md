@@ -1,6 +1,6 @@
-# Registro de uso de IA · Trabajo 1 ETL
+# Registro de uso de IA · Entregas 1 y 2 ETL
 
-Este registro resume cómo se usó la IA en este trabajo.
+Este registro resume cómo se usó la IA en las dos entregas. La segunda está al final.
 
 ## Herramientas
 
@@ -31,3 +31,46 @@ Este registro resume cómo se usó la IA en este trabajo.
 
 - No se inventaron datos, métricas ni resultados: todas las cifras de la memoria salen de las ejecuciones del repositorio.
 - Las decisiones de alcance (periodo, productos, reparto, reglas que entran y que no) las tomó el grupo.
+
+---
+
+# Entrega 2 · Modelo dimensional, carga incremental y Job
+
+## Herramientas
+
+- **Claude (Anthropic)**, en el mismo Proyecto que la primera entrega, con el enunciado de la segunda, la plantilla y los materiales de las sesiones 5 y 6 como contexto.
+
+## Cómo trabajamos con la IA en la entrega 2
+
+- **Las decisiones las toma el grupo.** Cuando había varias opciones, le pedimos que parara y nos las planteara con sus consecuencias (D1–D22 en la memoria). Ejemplos: la dimensión junk (D6), silver por lote (D11) o si los horarios «L: …» crean versión (D12, que cambiamos tras revisar los datos).
+- **Código sencillo y sin comentarios.** Una idea por celda; las explicaciones las recogimos aparte para poder defender cada línea.
+- **Una celda cada vez.** Ejecutamos cada celda en Databricks antes de pasar a la siguiente y comprobamos su salida.
+
+## Adrián González Marín · lotes, dim_gasolinera, fact_precios, preguntas 3 y 4, Job y documentación
+
+| Fase | Para qué se usó la IA | Qué se revisó o cambió |
+| --- | --- | --- |
+| Lote de agosto y API bloqueada | Le pedí ayuda para entender por qué la API del Ministerio fallaba desde Databricks (`ConnectTimeout`) y para preparar un script de descarga desde mi ordenador | Comprobé que la API respondía desde el navegador y no desde Databricks. Ejecuté el script, conté los ficheros (31 días) y los subí al volumen. Elegimos ampliar el plan B con una muestra de Madrid de mayo y agosto (D15) |
+| 01a y 03a por lotes (D11, D13) | Me propuso filtrar silver por las fechas del lote y que el plan B decidiera según los ficheros que hay en el volumen | Comprobé que, con mayo–julio, silver salía idéntica a la primera entrega (2.036.885 precios) y que con agosto quedaban 686.475 |
+| dim_gasolinera SCD2 (06) | Le pedí que me explicara la SCD2 con un ejemplo cotidiano y que me propusiera el MERGE paso a paso (cerrar, insertar, SCD1) | Antes de cargar conté los cambios reales entre julio y agosto (37 gasolineras). Revisé la decisión de los horarios (D12) al ver que 496 gasolineras ya usaban ese formato en julio. Comprobé que la segunda ejecución no cambiaba nada. Detectamos que los widgets recordaban fechas antiguas y añadimos una comprobación que para el notebook |
+| fact_precios (07) | Me ayudó con la dimensión junk, el enlace con la versión vigente, el MERGE con `hash_fila` y el liquid clustering | Verifiqué los recuentos de cada carga (2.036.885 + 686.475, 430 actualizadas tras D12) y el `DESCRIBE HISTORY` con la repetición del lote a 0 |
+| Preguntas 3 y 4 (11) | Le pedí las consultas SQL y una primera interpretación | Comprobé que el filtro de venta pública y saltos casi no cambiaba el resultado. Revisé las interpretaciones contra las cifras de la salida |
+| Job | Me guió en la creación del Job, sus parámetros y la exportación del JSON | Lancé el Job con agosto (correcto en 4 min 17 s) y quité del JSON exportado la ruta y el correo personales |
+| Documentación | Le pedí borradores del README, del diagrama de arquitectura, de la memoria y de este registro | Revisé los textos y contrasté todas las cifras con las salidas reales de los notebooks |
+
+## Igor Mariné Ivanova · dim_fecha, dim_producto, fact_brent_diario, calidad de gold, consumo y preguntas 1, 2 y 5
+
+| Fase | Para qué se usó la IA | Qué se revisó o cambió |
+| --- | --- | --- |
+| 03b por lotes | Claude generó el cambio de `N_DIAS` para que silver del Brent y del tipo de cambio se quedara con el lote | Lo ejecuté celda a celda y comprobé que silver tenía los días del lote (92 en mayo–julio, 31 en agosto) |
+| dim_fecha y dim_producto (05) | Claude generó el código | Lo ejecuté celda a celda y comprobé cada salida: 275 días sin claves repetidas, 3 productos con la fila −1 y ninguna clave de `fact_precios` sin su fecha o su producto. Elegí qué festivos marcar (D17: los 7 nacionales comunes) |
+| fact_brent_diario (08) | Claude generó el código del `MERGE` por fecha | Comprobé el grano (123 fechas en 123 filas, sin nulos) y que repetir el lote no cambiaba nada |
+| Calidad de gold (09) | Claude generó las comprobaciones (grano, claves, SCD2, huérfanas, sumas de control) | Ejecuté cada comprobación y revisé que todas pasaban con el lote de agosto |
+| Consumo (10) | Claude me planteó las opciones del agregado con sus consecuencias y una recomendación | Decidí qué precios entran (D19) y cómo se carga (D20); en la D20 elegí una opción distinta de la que me recomendaba. Comprobé que la segunda pasada del lote no cambiaba nada |
+| Preguntas 1, 2 y 5 (11) | Claude generó las consultas SQL y me planteó la ventana de la P1 | Elegí la ventana de 14 días (D22). Redacté las interpretaciones a partir de los resultados con los datos completos y revisé que cada afirmación cuadrara con las tablas; Claude ajustó la extensión a la que pide el enunciado |
+| Dudas, errores y Git | Entender conceptos (SCD2, `MERGE`, idempotencia, funciones de ventana) y diagnosticar problemas: `dim_gasolinera` cargada con las fechas de agosto en mi espacio, los parámetros de los notebooks y un conflicto de Git | Las decisiones las tomé yo (D17 a D22) a partir de las opciones que me planteaba |
+
+## Lo que no se hizo con IA
+
+- No se inventaron datos, métricas ni resultados: todas las cifras de la memoria salen de las ejecuciones del repositorio.
+- Las decisiones de diseño del modelo y del alcance las tomó el grupo.
