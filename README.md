@@ -58,7 +58,7 @@ Fuentes ──► bronze ──────────► silver ────�
 
 - **Silver contiene el lote en curso** (filtra por `fecha_inicio` y `fecha_fin`); **gold acumula** todos los lotes con `MERGE`.
 - El mismo código produce la carga inicial o el lote incremental: solo cambian las fechas.
-- Diagrama completo: `docs/img/arquitectura.png` **[pendiente]**.
+- Diagrama completo: `docs/img/arquitectura.png`.
 
 ## Modelo dimensional (gold)
 
